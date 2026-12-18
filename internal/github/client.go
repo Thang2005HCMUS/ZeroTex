@@ -49,6 +49,7 @@ type WorkflowRun struct {
 	DisplayTitle string `json:"display_title"`
 	HTMLURL      string `json:"html_url"`
 	HeadBranch   string `json:"head_branch"`
+	HeadSHA      string `json:"head_sha"`
 	CreatedAt    string `json:"created_at"`
 }
 

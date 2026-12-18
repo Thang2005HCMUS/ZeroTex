@@ -287,6 +287,26 @@ func cmdCompile(args []string) error {
 	if branch == "" {
 		branch = currentGitBranch()
 	}
+	var creds github.Credentials
+	var owner, repo string
+	var client *github.Client
+	var prevRunID int64
+
+	if *wait {
+		creds, err = github.LoadToken()
+		if err != nil {
+			return err
+		}
+		owner, repo, err = cfg.OwnerRepo()
+		if err != nil {
+			return err
+		}
+		client = github.NewClient(creds.Token)
+		if prevRuns, err := client.ListRuns(owner, repo, branch, cfg.Workflow, 1); err == nil && len(prevRuns) > 0 {
+			prevRunID = prevRuns[0].ID
+		}
+	}
+
 	if err := runGit("push", "-u", "origin", branch); err != nil {
 		return err
 	}
@@ -296,28 +316,31 @@ func cmdCompile(args []string) error {
 		return nil
 	}
 
-	creds, err := github.LoadToken()
-	if err != nil {
-		return err
-	}
-	owner, repo, err := cfg.OwnerRepo()
-	if err != nil {
-		return err
-	}
-	client := github.NewClient(creds.Token)
+	headSHAOut, _ := gitOutput("rev-parse", "HEAD")
+	headSHA := strings.TrimSpace(headSHAOut)
 
 	fmt.Println("Waiting for workflow run to start...")
 	var runID int64
-	for i := 0; i < 12; i++ {
-		runs, err := client.ListRuns(owner, repo, branch, cfg.Workflow, 1)
-		if err == nil && len(runs) > 0 {
-			runID = runs[0].ID
-			break
+	for i := 0; i < 15; i++ {
+		runs, err := client.ListRuns(owner, repo, branch, cfg.Workflow, 5)
+		if err == nil {
+			for _, r := range runs {
+				if r.ID == prevRunID {
+					continue
+				}
+				if headSHA == "" || r.HeadSHA == headSHA {
+					runID = r.ID
+					break
+				}
+			}
+			if runID != 0 {
+				break
+			}
 		}
 		time.Sleep(2 * time.Second)
 	}
 	if runID == 0 {
-		return errors.New("could not find triggered workflow run")
+		return fmt.Errorf("no new workflow run triggered for commit %.7s (did changes match workflow paths?)", headSHA)
 	}
 
 	for {
