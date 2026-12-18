@@ -1,0 +1,6 @@
+bin/
+dist/
+*.exe
+.vscode/
+out/
+ram_tmp
