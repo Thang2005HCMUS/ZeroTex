@@ -19,6 +19,8 @@ import (
 	"zerotex/internal/github"
 )
 
+var Version = "dev"
+
 func Run(args []string) int {
 	if len(args) == 0 {
 		PrintHelp()
@@ -43,6 +45,9 @@ func Run(args []string) int {
 		err = cmdStatus(args[1:])
 	case "log":
 		err = cmdLog(args[1:])
+	case "version", "-v", "--version":
+		fmt.Printf("zerotex %s\n", Version)
+		return 0
 	case "help", "-h", "--help":
 		PrintHelp()
 		return 0
@@ -75,6 +80,7 @@ Commands:
   stop          Stop the background 'zerotex poll -d' daemon
   status        Show daemon status and latest GitHub Actions run
   log           Show failed build logs from GitHub Actions
+  version       Print zerotex version
 `)
 }
 
